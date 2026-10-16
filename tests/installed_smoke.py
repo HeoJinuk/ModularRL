@@ -77,6 +77,15 @@ def main():
         result = trainer.learn(neural_batch)
         assert torch.isfinite(result.loss) and not result.loss.requires_grad
         assert any(p.grad is not None for p in online.parameters())
+        if cls is L.DQN:
+            dqn_learner = trainer
+
+    world = W.MLP(observation_dim=1, n_actions=2, hidden_dims=(8,), capacity=4)
+    world_optimizer = torch.optim.Adam(world.parameters())
+    world.learn(neural_batch, world_optimizer)
+    world.observe(Transition(torch.tensor([0.]), 0, 1., torch.tensor([1.]), False, True))
+    assert P.Dyna(world, dqn_learner, seed=7).plan(1)['updates'] == 1
+    assert not world.sample(np.random.default_rng(7)).truncated
 
     model = actor_model()
     trainer = L.ActorCritic(model, torch.optim.Adam(model.parameters()), T.TD0(.9), U.ActorCritic())
@@ -91,7 +100,7 @@ def main():
     result = trainer.learn(rollout(model))
     assert result.optimizer_steps > 0 and 1 <= result.epochs_completed <= 2
     assert torch.isfinite(result.total_loss) and not result.total_loss.requires_grad
-    print('PASS: installed aliases, Q-learning, DQN, Double DQN, Dyna, ActorCritic, A2C, GAE, PPO')
+    print('PASS: installed aliases, Q-learning, DQN, Double DQN, Tabular/MLP Dyna, ActorCritic, A2C, GAE, PPO')
     print('Loaded from:', modular_rl.__file__)
 
 

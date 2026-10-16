@@ -28,6 +28,8 @@ def module_sources(path):
     assert licenses and any(b'Copyright (c) 2026 Jinuk Huh' in body for body in licenses)
     sources = {name: body for name, body in records.items() if name.startswith('modular_rl/') and name.endswith('.py')}
     assert sources and 'modular_rl/learner/ppo.py' in sources
+    assert 'modular_rl/component/world_model/mlp.py' in sources
+    assert 'modular_rl/data/world_model.py' in sources
     return sources
 
 

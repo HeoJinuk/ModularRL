@@ -32,7 +32,7 @@ Model의 생성자, forward/act/evaluate_q/encode와 데이터 출력 필드도 
 |buffers|Replay, SequenceReplay, Rollout|
 |targets|TD0, NStep, MCReturn, RolloutReturn, GAE|
 |updates|TabularV, TabularQ, TDLoss, ActorCritic, PPO|
-|world_models|Tabular|
+|world_models|Tabular, MLP|
 |planners|Dyna|
 
 Estimator는 추정 결과를 출력한다. Selector는 그 결과에서 행동을 선택하고 sampling-time
@@ -137,7 +137,7 @@ TabularWorldModel import는 호환 경로로 유지한다. World Model의 state_
 기존과 같고, 새 Pickle의 클래스 경로는 라이브러리 경로다. 예전 examples 경로의 객체 Pickle은
 그 예제가 있는 checkout에서만 호환된다. 이식 가능한 저장은 state_dict를 사용한다.
 수학의 독립 참조는 tests/_legacy_td(dc2ecdc), tests/_legacy_planning.py(32634ce)에 보존한다.
-Runner/Agent, Prioritized Replay, 연속 관측 Learned World Model, Neural SARSA/SAC는 아직 없다.
+Runner/Agent, Prioritized Replay, Neural SARSA/SAC는 아직 없다.
 
 ## World Model과 Dyna Planner
 
@@ -170,6 +170,55 @@ steps=0이면 학습과 RNG 소비가 없다. 환경 step/observe/Replay/행동 
 수행하지 않는다. Real과 Planning에 같은 Learner를 전달한다. Target Sync는 계속 외부 스케줄이다.
 World/Model/Optimizer, planner.rng.bit_generator.state와 수집 상태를 별도로 저장한다.
 현재 Tabular World Model은 연속 CartPole 관측을 예측하는 모델이 아니다.
+
+### Continuous-observation MLP World Model
+
+```python
+world = W.MLP(observation_dim=4, n_actions=2, hidden_dims=(128, 128), capacity=10000,
+              delta_weight=1., reward_weight=1., termination_weight=1.)
+world_optimizer = torch.optim.Adam(world.parameters(), lr=.001)
+prediction = world.predict(batch.observation, batch.action)  # differentiable
+losses = world.learn(batch, world_optimizer)  # real TransitionBatch only
+world.observe(real_transition)              # snapshot a planning start; no learning
+planner = P.Dyna(world, dqn_learner, batch_size=64, seed=7)
+result = planner.plan(1)                    # same L.DQN, separate Q optimizer
+```
+
+`W.MLP`는 `component.world_model.MLPWorldModel`의 alias이며 `nn.Module`이다.
+`predict`/`forward`는 floating NumPy/Tensor 관측 `(B,D)`와 integer 행동 `(B,)`를 받는다.
+관측·행동을 Module의 device/floating dtype·long으로 준비하며 Tensor 입력의 gradient는 유지한다.
+단일 전이도 B=1로 전달한다. 행동 One-hot과 관측을 연결한 Shared Linear/ReLU MLP 뒤에 세 Head를 둔다.
+`data.WorldModelPrediction`은 `delta`, `next_observation` `(B,D)`, `reward`, `termination_logit`,
+`terminated_probability` `(B,)`를 보존한다. `next_observation=observation+delta`, probability는 sigmoid다.
+
+`learn(batch, optimizer)`는 delta MSE, reward MSE, terminated BCEWithLogits의 가중합으로
+zero_grad/backward/step한다. 반환 `data.WorldModelLossOutput`의 `delta_loss`, `reward_loss`,
+`termination_loss`, `total_loss`는 Module dtype/device의 detached scalar다. 감독 데이터의 graph는
+사용하지 않는다. 모든 trainable World Parameter만 등록한 별도 Optimizer를 주입한다.
+가중치는 유한한 0 이상이며 전부 0일 수 없다. 자동 정규화나 class balancing은 없다.
+`truncated`는 검증하되 종료 label로 사용하지 않는다. 자연 종료와 외부 TimeLimit은 구분한다.
+
+`observe(transition)`는 유한한 실수 벡터 관측과 scalar 이산 행동을 owned detached CPU로 저장한다.
+실제 reward/next_observation/두 bool flag도 검증하지만 Pool에는 시작 pair만 보관한다.
+같은 pair의 반복 관측도 별도 항목이다. `len(world)`는 capacity 한도의 관측 수이며 오래된 항목부터
+교체한다. `sample(rng)`은 항목을 균등 선택하고 caller NumPy Generator로 종료 Bernoulli를 추출한다.
+시작 pair는 원래 dtype, 예측 reward는 Module dtype, next_observation은 시작 관측 dtype의 owned CPU
+Tensor다. 가상 경험은 graph가 없고 `truncated=False`, `log_prob=None`이다. Torch/global NumPy RNG와
+train/eval 모드를 바꾸지 않는다. 적어도 한 번 성공한 learn과 비어 있지 않은 Pool이 필요하다.
+`is_trained`는 정확도 보장이 아니다. 비유한 예측/손실/gradient/갱신 파라미터는 명시적으로 실패한다.
+Optimizer가 실패하거나 파라미터를 손상시키면 Sampling 준비 상태를 해제한다. 실패한 임의 Optimizer
+Step의 원자적 rollback은 보장하지 않으므로 checkpoint에서 복원한다.
+
+`reset()`은 Pool과 준비 상태만 지우고 가중치·외부 Optimizer는 보존한다. 무작위 초기화는 새 인스턴스로
+명시한다. `state_dict()`는 Network와 `_extra_state`의 설정·성공 Step 수·순서 있는 CPU Pool을 담는다.
+같은 생성자 설정에 `load_state_dict()`하고 외부 Optimizer state와 `planner.rng.bit_generator.state`를
+별도로 복원한다. `.to(device/dtype)`는 Network에 적용하며 Pool은 CPU로 유지한다. 즉시 보관할
+in-memory checkpoint는 PyTorch 관례대로 `deepcopy(world.state_dict())`를 사용한다.
+임의의 잘못된 checkpoint를 원자적으로 복원하는 기능은 제공하지 않는다.
+
+CartPole의 Episode 단위 Train/Validation/Test, 실행 예와 한계는
+[MLP World Model 검증](MLP_WORLD_MODEL.md)에 있다. Multi-step rollout, uncertainty, ensemble,
+model trust, 연속 행동 및 학습된 종료의 정확도 보장은 포함하지 않는다.
 
 ## Double DQN
 

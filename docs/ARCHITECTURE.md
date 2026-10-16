@@ -13,7 +13,7 @@ Observation -> InputAdapter -> Representation -> Estimator -> EstimatorOutput
                                                         -> ActionSelector -> ActionOutput
 Experience -> Buffer/Episode/Rollout -> Learner -> TargetGenerator + UpdateRule
                                               -> Optimizer (Neural only)
-Real Experience -> TabularWorldModel -> DynaPlanner -> same Learner
+Real Experience -> WorldModel (Tabular / MLP) -> DynaPlanner -> same Learner
 ```
 
 Model은 추론 컴포넌트다. 환경, Loss, Optimizer나 Replay를 소유하지 않는다.
@@ -191,7 +191,30 @@ W.Tabular는 관측 pair의 최신 결정적 전이를 저장하는 경험 모�
 외부 Truncation/log_prob은 예측하지 않고 미관측 pair를 생성하지 않는다.
 P.Dyna는 World.sample(rng)->Transition과 Learner.learn(batch)를 조합한다. 실제·가상 갱신에 같은
 Learner/Optimizer를 쓰며 환경 step, observe, Replay, 탐색이나 Target Sync는 수행하지 않는다.
-빈 World/0회 Planning은 RNG를 소비하지 않는다. 연속 관측 Learned World Model은 아직 없다.
+빈 World/0회 Planning은 RNG를 소비하지 않는다.
+
+`W.MLP`는 실수 벡터 관측과 이산 행동의 1-step 동역학을 학습하는 별도 nn.Module이다.
+추론용 Model이나 Estimator를 상속하지 않는다. `(observation, one_hot(action))`의 Shared MLP에서
+State Delta, Reward, Natural Termination Logit을 계산한다. 다음 관측은 현재 관측+Delta다.
+`predict`는 gradient를 유지하며 `learn(real_batch, external_optimizer)`는 delta/reward MSE와
+terminated BCEWithLogits의 가중합으로 한 번 갱신하고 detached 지표를 반환한다.
+World Optimizer와 Q Optimizer는 독립적이며 가상 전이로 World를 학습하지 않는다.
+
+`observe`는 실제 전이의 `(observation,action)`만 owned detached CPU FIFO Ring에 저장한다.
+중복 pair는 관측 횟수대로 들어간다. `sample(rng)`은 저장 항목을 균등 선택하고 현재 Network의
+예측으로 graph 없는 1-step Transition을 만든다. 종료는 sigmoid 확률에서 caller NumPy RNG로
+샘플링한다. `truncated=False`, `log_prob=None`이며 TimeLimit을 자연 종료 label로 배우지 않는다.
+아직 성공한 학습이 없으면 Sampling을 거절한다. `is_trained`는 모델 신뢰도 판정이 아니다.
+Planner 변경 없이 P.Dyna -> TransitionBatch -> 동일 L.DQN에 연결되며 World gradient와 단절된다.
+실제 환경 step, World 학습 빈도, Planning 시작·횟수 및 Target Sync는 모두 외부 루프에서 정한다.
+
+World의 state_dict는 파라미터·설정·Pool 순서·성공 학습 수를 저장한다. 같은 설정으로 복원하고
+World Optimizer, Q Model/Optimizer, Planner/수집 RNG는 별도로 보존한다. reset은 가중치를 유지하며
+Pool과 Sampling 준비 상태만 지운다. 실패한 임의 Optimizer의 부분 변경 rollback은 제공하지 않는다.
+CartPole 예제는 전체 Episode를 Train/Validation/Test로 분리하고 Validation으로 checkpoint를 고른 뒤
+Test 오차를 보고한다. 제어 비교에는 이 별도 감사 데이터를 주지 않는다. 같은 환경 Step에서도
+Planning의 추가 Q Update와 World Update 비용을 구분하며 알고리즘 우위를 보장하지 않는다.
+세부 API와 실험 결과는 [MLP_WORLD_MODEL.md](MLP_WORLD_MODEL.md)에 기록한다.
 
 ## Actor-Critic, A2C와 PPO
 
@@ -244,7 +267,7 @@ TD는 B=1로 순차 처리한다. 이는 종료 전에 학습하는 Streaming Ru
 
 ## 현재 한계와 검증
 
-연속 행동 Learner/SAC/TD3/DDPG/A3C, Prioritized Replay, Learned Neural World Model,
+연속 행동 Learner/SAC/TD3/DDPG/A3C, Prioritized Replay, Multi-step Learned World Rollout/Uncertainty,
 Recurrent Policy, 통합 Runner/Agent와 범용 Checkpoint는 구현하지 않는다.
 Sequence 후보 검색은 O(capacity)이며 대규모 Replay 최적화는 별도 과제다.
 수학이 다른 Learner를 복잡한 공통 Bootstrap 인터페이스로 숨기지 않는다.
