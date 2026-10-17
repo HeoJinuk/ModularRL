@@ -1,0 +1,20 @@
+{
+  "version":"thermal-n-sweep-amendment-v2",
+  "n":[1,3,5,10,20,30,60,100],
+  "exploration_seeds":[20261025,20261026,20261027],
+  "confirmation_seeds":[20261028,20261029,20261030],
+  "validation_seeds":[930001,930002,930003,930004,930005,930006,930007,930008,930009,930010],
+  "holdout_seeds":[940001,940002,940003,940004,940005,940006,940007,940008,940009,940010],
+  "reference_seeds":[72001,72002,72003,72004,72005,72006,72007,72008,72009,72010],
+  "coarse_checkpoints":[0,6000,15000,30000,45000,60000],
+  "confirmation_checkpoints":[0,500,1000,2000,4000,6000,10000,15000,30000,45000,60000],
+  "target_steps":60000,"worker_cap_seconds":21600,"threads":2,
+  "profile_seed":20390001,"profile_steps":4000,"profile_n":100,
+  "profile_margin":1.3,"fallback":"exploration first two seeds only, before new Q outcomes",
+  "random_WM_seed":"training seed+800090; common source-train delta scale",
+  "diagnostics":"actual first update512 and first update at/after each checkpoint; no extra backwards",
+  "rollout_horizons":[1,3,5,10,20,30],
+  "statistics":"paired training seed mean/sample SD/n; no p values or confidence intervals",
+  "selection":"long adaptiveDyna n_plus, validation seed-mean coarse AUC, tie smaller n",
+  "unchanged_contract":"thermal_response_config.json and previous manifest_frozen.json"
+}
