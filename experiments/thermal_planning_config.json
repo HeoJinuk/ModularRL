@@ -1,0 +1,18 @@
+{
+  "version":"posthoc-real-x-recursive-planning-2x2-v1",
+  "seeds":[20261028,20261029,20261030],
+  "responses":["long","short"],
+  "real_n":[1,10],"planning_horizon":[1,10],
+  "new_arms":["R1P10","R10P10"],
+  "target_steps":60000,"K":1,"beta":1,"origin_batch":64,
+  "intermediate_actions":"online greedy argmax, first action logged",
+  "new_evaluation_seeds":[980001,980002,980003,980004,980005,980006,980007,980008,980009,980010],
+  "reference_seeds":[940001,940002,940003,940004,940005,940006,940007,940008,940009,940010],
+  "checkpoints":[0,500,1000,2000,4000,6000,10000,15000,30000,45000,60000],
+  "profile_seed":20390011,"profile_steps":4000,
+  "worker_cap_seconds":7200,"threads":2,"device":"cpu",
+  "primary":"long R10P10-R10P1 paired new-evaluation dense AUC",
+  "selection":"none; fixed follow-up after prior outcomes; same learner seeds",
+  "raw_nonfinite":"failed; no fallback/clipping/trust gate",
+  "counterfactual_greedy_rollout_accuracy":"NA; no factual future ground truth"
+}
