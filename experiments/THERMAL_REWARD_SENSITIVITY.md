@@ -1,0 +1,24 @@
+# Thermal reward sensitivity: fixed two-objective comparison
+
+Only the known reward function changes: R_band=-max(0,21.5-Ti_next,Ti_next-22.5); R_abs=-abs(Ti_next-22). Both use native post-action temperature in degrees C. This changes the objective from band maintenance to center tracking, not just scale. No energy/switch cost, bonus, clipping, shaping or delay. Existing framework/PPO/experiments stay unchanged; new experiment adapters subclass thermal environment/dynamics WM and reuse existing DDQN1/uncorrected10/TB10/sigmaCV10 target/update implementations. Every arm A/B/C/D has independent model1 planning, K=beta=1. A is not planning-free DDQN.
+
+Frozen48 conditions: reward2 × response[long,short] × learner[20261028,20261029,20261030] × arm[A,B,C,D]. R_band24 reuse verified caches. R_abs24 each60000 factual steps from original cold Q/target and empty optimizer/replay, same source WM/transform, empty online WM optimizer. Order seed→response→arm; no outcome-dependent changes. n10/sigma.5 are fixed contrasts, not optimal values. CPU2/interop1; original architecture,lr,gamma,epsilon,replay,update/sync/clip/WM schedule unchanged. Profile+24fit wall cap7200s; fixed4000-step timing profiles for all4 families, never used as main initial states.
+
+Actual WM path: ThermalWorldModel has only temperature delta head; generic reward/termination heads removed. learn_delta uses standardized delta MSE only. Source reward labels and factual-probe reward labels do not enter dynamics loss/temperature metrics. Source collection/pretraining new0; historical information disclosed separately. Planning reward calls the same pure reward_value on WM predicted native next temperature; no oracle. Actual environment reward uses float64 integrated state, observations remain original float32. Common evaluation MAE/band/cost/error quantiles use native float64 for both rewards; observation32 MAE/band retained to reproduce original caches. R_abs reward/min equals negative native Ti MAE. No initial segment removed; full240-minute primary. Source dynamics WM state_dict is reward-independent and reused explicitly; Q/replay/resume/checkpoint carry reward_id+config hash and reject cross-reward resume.
+
+Primary: final60000 native Ti MAE at22C, B-A for each response/reward. gain_X=MAE_A-MAE_X, positive improvement. Secondary C-A,D-A,C-B,D-C all reported. Interaction_X=gain_X(R_abs)-gain_X(R_band), final and AUC_MAE separately. AUC exact frozen checkpoints[0,500,1000,2000,4000,6000,10000,15000,30000,45000,60000] trapezoid/60000, no extrapolation. Common reset980001..980010, epsilon0. Band90 first of two consecutive checkpoints with mean band>=.9, otherwise censored60000; never selects final checkpoint. Reward-specific returns/AUC kept separate, no cross-reward return improvement ratio. Three learner paired seeds, sample SD, all directions. Post-hoc exploratory reuse after seeing previous results, no new holdout/p/CI. Short/long changes RC transient, not pure deadtime; no single-cause/delay-solution claims.
+
+Actual batch64 diagnostic snapshots first512 and first update at/after fixed checkpoints retain real/planning origins, rewards, frozen pre-update Q/target/WM/optimizer and combined gradients. Independent float64 scalar/Adam validates all four families. TB current deterministic online pi/target evaluation unchanged; D stored marginal mu, internal per-decision CV, expected endpoint, no ratio cap/global ratio/soft policy. Non-greedy cut positions same as TB; signed propagation weights/contributions preserved. All factual transitions remain available to WM. Diagnostic/evaluation RNG never consumes training streams.
+
+Commands from repository root with the existing Python runtime:
+```
+python -m pytest tests/test_thermal_reward_sensitivity.py -q -p no:cacheprovider
+python -m experiments.thermal_reward_sensitivity prepare
+python -m experiments.thermal_reward_sensitivity cache-evaluate --run RUN
+python -m experiments.thermal_reward_sensitivity profile --run RUN
+python -m experiments.thermal_reward_sensitivity worker --run RUN
+python -m experiments.validate_thermal_reward_sensitivity --run RUN
+python -m experiments.thermal_reward_sensitivity_report --run RUN
+python notebooks/benchmarks/execute_thermal_reward_sensitivity.py --run RUN
+```
+Worker resumes reward/config-matched partial checkpoints; complete fits are skipped. Interrupted active receipts must first be reconciled against actual elapsed worker time; no uncharged restart. Profile+fit ledger includes evaluations/final serialization; validation/tests/cache inference/report costs separate. Last two commands read saved results only, training/inference/env steps0. Existing source/input/result/user-file SHA checked before/after. Commit only named new source/test/doc/output-free notebook; raw runs/checkpoints and user edits excluded. No push/device/API collection.
