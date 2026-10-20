@@ -1,0 +1,54 @@
+{
+  "version": "thermal-real-tree-backup-v1",
+  "seeds": [
+    20261028,
+    20261029,
+    20261030
+  ],
+  "responses": [
+    "long",
+    "short"
+  ],
+  "target_steps": 60000,
+  "real_n": 10,
+  "planning_horizon": 1,
+  "K": 1,
+  "beta": 1,
+  "evaluation_seeds": [
+    980001,
+    980002,
+    980003,
+    980004,
+    980005,
+    980006,
+    980007,
+    980008,
+    980009,
+    980010
+  ],
+  "checkpoints": [
+    0,
+    500,
+    1000,
+    2000,
+    4000,
+    6000,
+    10000,
+    15000,
+    30000,
+    45000,
+    60000
+  ],
+  "profile_seed": 20390031,
+  "profile_steps": 4000,
+  "worker_cap_seconds": 7200,
+  "threads": 2,
+  "device": "cpu",
+  "primary": "C-B final60000 mean reward/minute in each response",
+  "secondary": "C-A final60000 mean reward/minute",
+  "auc": "trapezoid over exactly saved0..60000 checkpoints /60000; no extrapolation",
+  "time_to_band": "first of two consecutive checkpoints with mean band_fraction>=0.90; otherwise censored60000",
+  "diagnostics": "actual first update512 and first update at/after frozen checkpoints;64 rows per sample",
+  "fixed_probe": "first64 complete10-step factual target_probe origins at0,512,30000,60000; TB real/modelTD1 planning gradients; no updates",
+  "statistics": "post-hoc exploratory paired learner3 seeds; sampleSD; no p/CI"
+}
