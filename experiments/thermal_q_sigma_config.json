@@ -1,0 +1,62 @@
+{
+  "version": "thermal-Qsigma-CV-expected-endpoint-v1",
+  "seeds": [
+    20261028,
+    20261029,
+    20261030
+  ],
+  "responses": [
+    "long",
+    "short"
+  ],
+  "target_steps": 60000,
+  "real_n": 10,
+  "planning_horizon": 1,
+  "K": 1,
+  "beta": 1,
+  "evaluation_seeds": [
+    980001,
+    980002,
+    980003,
+    980004,
+    980005,
+    980006,
+    980007,
+    980008,
+    980009,
+    980010
+  ],
+  "checkpoints": [
+    0,
+    500,
+    1000,
+    2000,
+    4000,
+    6000,
+    10000,
+    15000,
+    30000,
+    45000,
+    60000
+  ],
+  "profile_seed": 20390051,
+  "profile_steps": 4000,
+  "worker_cap_seconds": 7200,
+  "threads": 2,
+  "device": "cpu",
+  "primary": "D-C final60000 reward/minute, separately short/long",
+  "secondary": "D-A and D-B final60000 reward/minute",
+  "auc": "trapezoid over exactly saved0..60000 checkpoints /60000; no extrapolation",
+  "time_to_band": "first of two consecutive checkpoints with mean band_fraction>=0.90; otherwise censored60000",
+  "diagnostics": "actual first update512 and first update at/after frozen checkpoints;64 rows per sample",
+  "fixed_probe": "First64 complete10-step target_probe origins, known random first episode mu=.5; current sigma-CV and modelTD1 gradients; no optimizer",
+  "statistics": "post-hoc exploratory paired learner3 seeds; sampleSD; no p/CI",
+  "sigma": 0.5,
+  "new_arms": [
+    "D"
+  ],
+  "target_variant": "Internal per-decision sigma-CV; expected DDQN endpoint; no outer ratio product",
+  "behavior": "Actual collected marginal mu=(1-epsilon)*I[action==collect_argmax]+epsilon/2; stored float64",
+  "structural_fact": "Deterministic pi implies pi=rho=c=0 on every current non-greedy successor; sigma0/.5 zero-cut positions identical",
+  "weighted_diagnostics": "Actual batch64 at512 and first update at/after fixed checkpoints; w_k=gamma^k product c_1..c_k; raw signed TD contributions, no normalization/ESS"
+}
